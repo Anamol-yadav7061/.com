@@ -1,0 +1,6 @@
+{
+  "name": "ANAMOL — 3D Portfolio & Voice Studio",
+  "description": "Interactive 3D developer and ethical-hacking portfolio for Anmol Kumar Yadav with Three.js WebGL centerpiece, scroll-driven 3D motion, permanent Hindi welcome voice, and accessible listen-aloud sections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

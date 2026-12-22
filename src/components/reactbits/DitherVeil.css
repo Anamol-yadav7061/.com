@@ -1,0 +1,14 @@
+.dither-veil {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #060607;
+  touch-action: pan-y;
+}
+
+.dither-veil canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

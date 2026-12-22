@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', 'Noto Sans Devanagari', sans-serif;
+    --font-body: 'DM Sans', 'Noto Sans Devanagari', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    /* Premium Matte Black, Charcoal, Dark Graphite, Silver & Crisp White Palette */
+    --bg-canvas: #060607;
+    --bg-surface: #0E0F12;
+    --bg-elevated: #16181C;
+    --text-primary: #F5F7FA;
+    --text-secondary: #9EA7B3;
+    --border-hairline: rgba(255, 255, 255, 0.11);
+    --chrome-silver: #D4DAE3;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-body);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    letter-spacing: 0.008em;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono-tech {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+}
+
+/* Subtle matte graphite micro-grid */
+.film-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 0);
+  background-size: 26px 26px;
+}
+
+/* Shiny metallic chrome text sheen (React Bits ShinyText style) */
+@keyframes chrome-shine {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+.shiny-chrome-text {
+  background: linear-gradient(
+    115deg,
+    #8E97A4 0%,
+    #F5F7FA 38%,
+    #FFFFFF 50%,
+    #C4CBD6 62%,
+    #7B8390 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: chrome-shine 6.5s linear infinite;
+}
+
+/* Infinite Logo/Tech Marquee */
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 36s linear infinite;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Specular metallic button shimmer */
+.specular-btn {
+  position: relative;
+  overflow: hidden;
+}
+.specular-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.specular-btn:hover::after {
+  transform: translateX(120%);
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2px solid #F5F7FA;
+  outline-offset: 2px;
+}
+
+/* Respect OS reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .marquee-track,
+  .shiny-chrome-text {
+    animation: none;
+  }
+  .shiny-chrome-text {
+    color: #F5F7FA;
+    background: none;
+  }
+}
+
+/* Minimal monochrome scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #060607;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.45);
+}
