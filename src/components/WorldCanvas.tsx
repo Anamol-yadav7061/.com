@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import cyberCoreFallbackImg from '../assets/images/cyber_core_gallery_1797934447652.jpg';
 
 interface WorldCanvasProps {
   orbitMode: 'scroll' | 'free';
@@ -134,11 +135,20 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       }
     })();
 
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    const isMobile =
+      width < 768 ||
+      (typeof navigator !== 'undefined' &&
+        typeof navigator.hardwareConcurrency === 'number' &&
+        navigator.hardwareConcurrency <= 4);
+    const enableHeavyFx = !isSoftwareGl && !isMobile;
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
+        antialias: enableHeavyFx,
+        powerPreference: isMobile ? 'low-power' : 'high-performance',
         alpha: false,
       });
     } catch {
@@ -146,14 +156,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       return;
     }
 
-    const width = container.clientWidth || window.innerWidth;
-    const height = container.clientHeight || window.innerHeight;
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5)
+    );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.enabled = enableHeavyFx;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -213,9 +223,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
     keyLight.position.set(5.5, 7.5, 5.2);
-    if (!isSoftwareGl) {
+    if (enableHeavyFx) {
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.mapSize.set(512, 512);
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 22;
       keyLight.shadow.camera.left = -6;
@@ -235,7 +245,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     violetFill.position.set(3.2, -2.5, -5.5);
     scene.add(violetFill);
 
-    if (!isSoftwareGl) {
+    if (enableHeavyFx) {
       RectAreaLightUniformsLib.init();
       const softbox = new THREE.RectAreaLight(0xffffff, 2.9, 4.8, 1.1);
       softbox.position.set(0, 4.8, 2.8);
@@ -287,15 +297,12 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     });
     const crystalShellMat = new THREE.MeshPhysicalMaterial({
       color: 0xf4f6f9,
-      metalness: 0.08,
-      roughness: 0.06,
+      metalness: 0.14,
+      roughness: 0.08,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.06,
       transparent: true,
-      opacity: isSoftwareGl ? 0.28 : 0.38,
-      transmission: isSoftwareGl ? 0 : 0.72,
-      ior: 1.56,
-      thickness: 1.1,
+      opacity: 0.28,
       depthWrite: false,
     });
     materials.push(
@@ -315,10 +322,11 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
     // 1. Outer precision degree gimbal ring (matte dark titanium)
     const outerRingGroup = new THREE.Group();
-    const outerTorusGeo = new THREE.TorusGeometry(2.15, 0.085, 24, 96);
+    const ringSeg = isMobile ? 56 : 84;
+    const outerTorusGeo = new THREE.TorusGeometry(2.15, 0.085, isMobile ? 14 : 20, ringSeg);
     const outerTorus = new THREE.Mesh(outerTorusGeo, darkTitaniumMat);
-    outerTorus.castShadow = !isSoftwareGl;
-    outerTorus.receiveShadow = !isSoftwareGl;
+    outerTorus.castShadow = enableHeavyFx;
+    outerTorus.receiveShadow = enableHeavyFx;
     outerRingGroup.add(outerTorus);
 
     // Outer recessed electric-blue optical ring inlay
@@ -348,9 +356,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
     // 2. Mid brushed metallic silver gyro ring
     const midRingGroup = new THREE.Group();
-    const midTorusGeo = new THREE.TorusGeometry(1.62, 0.072, 24, 88);
+    const midTorusGeo = new THREE.TorusGeometry(1.62, 0.072, isMobile ? 14 : 20, isMobile ? 52 : 76);
     const midTorus = new THREE.Mesh(midTorusGeo, brushedSilverMat);
-    midTorus.castShadow = !isSoftwareGl;
+    midTorus.castShadow = enableHeavyFx;
     midRingGroup.add(midTorus);
 
     // Mid accent collars (4 cardinal locks)
@@ -480,8 +488,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     scene.add(floor);
     materials.push(floorMat);
 
-    // 7. InstancedMesh Orbital Data Constellation (160 precision shards)
-    const nodeCount = 160;
+    // 7. InstancedMesh Orbital Data Constellation (scaled for smooth mobile FPS)
+    const nodeCount = isMobile ? 56 : 112;
     const nodeGeo = new THREE.OctahedronGeometry(0.055, 0);
     const nodeMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -560,17 +568,25 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     };
     window.addEventListener('resize', onResize);
 
-    // Pause animation when browser tab hidden
+    // Pause animation completely when browser tab hidden
     let tabVisible = !document.hidden;
-    const onVisibility = () => {
-      tabVisible = !document.hidden;
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-
     let frameId = 0;
     let disposed = false;
     let lastTime = performance.now();
     let elapsed = 0;
+
+    const onVisibility = () => {
+      tabVisible = !document.hidden;
+      if (tabVisible && !disposed) {
+        lastTime = performance.now();
+        if (isSoftwareGl) afterDraw(tick);
+        else frameId = requestAnimationFrame(tick);
+      } else {
+        cancelAnimationFrame(frameId);
+        window.clearTimeout(frameId);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -688,9 +704,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       }
       nodeInst.instanceMatrix.needsUpdate = true;
 
-      if (tabVisible) {
-        renderer.render(scene, camera);
-      }
+      if (!tabVisible) return;
+      renderer.render(scene, camera);
 
       if (isSoftwareGl) afterDraw(tick);
       else frameId = requestAnimationFrame(tick);
@@ -730,7 +745,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       {fallbackMode ? (
         <div className="relative h-full w-full bg-[#060607]">
           <img
-            src="/src/assets/images/cyber_core_gallery_1797934447652.jpg"
+            src={cyberCoreFallbackImg}
             alt="Static fallback render of ANAMOL orbital centerpiece"
             className="h-full w-full object-cover opacity-50 grayscale-[82%] contrast-[1.08]"
             referrerPolicy="no-referrer"

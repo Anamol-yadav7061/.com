@@ -1,3 +1,7 @@
+import cyberCoreImg from '../assets/images/cyber_core_gallery_1797934447652.jpg';
+import securityLabImg from '../assets/images/security_lab_gallery_1797934447374.jpg';
+import architectureNodeImg from '../assets/images/architecture_node_gallery_1797934450546.jpg';
+
 export interface SocialLink {
   id: string;
   label: string;
@@ -181,7 +185,7 @@ export const PROJECTS: ProjectItem[] = [
       'Does not claim autonomous production posting without verified integrations.',
     ],
     stack: ['Python', 'JavaScript', 'AI Workflows', 'Automation'],
-    image: '/src/assets/images/architecture_node_gallery_1797934450546.jpg',
+    image: architectureNodeImg,
   },
   {
     id: 'findback-india',
@@ -196,7 +200,7 @@ export const PROJECTS: ProjectItem[] = [
       'Status: Architectural concept; full live backend not yet deployed.',
     ],
     stack: ['Android', 'React', 'Maps', 'AI Search'],
-    image: '/src/assets/images/cyber_core_gallery_1797934447652.jpg',
+    image: cyberCoreImg,
   },
   {
     id: 'scamshield-india',
@@ -211,7 +215,7 @@ export const PROJECTS: ProjectItem[] = [
       'Status: Concept / research direction.',
     ],
     stack: ['Web Security', 'Awareness', 'JavaScript', 'Node.js'],
-    image: '/src/assets/images/security_lab_gallery_1797934447374.jpg',
+    image: securityLabImg,
   },
   {
     id: 'voxora',
@@ -226,7 +230,7 @@ export const PROJECTS: ProjectItem[] = [
       'Status: Concept exploring speech synthesis and transcription.',
     ],
     stack: ['Voice UX', 'Audio API', 'Web & Mobile', 'AI'],
-    image: '/src/assets/images/architecture_node_gallery_1797934450546.jpg',
+    image: architectureNodeImg,
   },
   {
     id: 'portfolio-3d',
@@ -242,7 +246,7 @@ export const PROJECTS: ProjectItem[] = [
     ],
     stack: ['React', 'TypeScript', 'Three.js', 'Tailwind CSS'],
     link: 'https://github.com/Anamol-yadav7061',
-    image: '/src/assets/images/cyber_core_gallery_1797934447652.jpg',
+    image: cyberCoreImg,
   },
 ];
 
@@ -345,21 +349,21 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     title: 'Orbital Core Study',
     caption: 'Procedural matte obsidian and brushed silver ring geometry catching crisp white and chrome rim highlights.',
     category: '3D Direction',
-    image: '/src/assets/images/cyber_core_gallery_1797934447652.jpg',
+    image: cyberCoreImg,
   },
   {
     id: 'gal-lab',
     title: 'Night Engineering Desk',
     caption: 'Minimalist graphite workspace built for focused web development, voice interaction, and ethical security research.',
     category: 'Workspace',
-    image: '/src/assets/images/security_lab_gallery_1797934447374.jpg',
+    image: securityLabImg,
   },
   {
     id: 'gal-arch',
     title: 'Smoked Glass Architecture',
     caption: 'Layered metallic depth and subtle silver reflection defining the site’s spatial monochrome language.',
     category: 'Art Direction',
-    image: '/src/assets/images/architecture_node_gallery_1797934450546.jpg',
+    image: architectureNodeImg,
   },
 ];
 
@@ -371,7 +375,7 @@ export const ACCORDION_ITEMS: AccordionItem[] = [
     subtitle: 'Modern interfaces & scalable APIs',
     description:
       'Building fast, responsive websites and Android/web concepts with clean state management, semantic structure, and thoughtful ergonomics.',
-    image: '/src/assets/images/security_lab_gallery_1797934447374.jpg',
+    image: securityLabImg,
     highlights: ['React & TypeScript', 'Node.js & FastAPI', 'Responsive Mobile-First'],
   },
   {
@@ -381,7 +385,7 @@ export const ACCORDION_ITEMS: AccordionItem[] = [
     subtitle: 'Authorized research & responsible disclosure',
     description:
       'Learning web application security, penetration testing workflows, and API hardening while keeping every research activity strictly legal and ethical.',
-    image: '/src/assets/images/architecture_node_gallery_1797934450546.jpg',
+    image: architectureNodeImg,
     highlights: ['Kali Linux & Networking', 'OWASP Mindset', 'Account & Password Hygiene'],
   },
   {
@@ -391,7 +395,7 @@ export const ACCORDION_ITEMS: AccordionItem[] = [
     subtitle: 'Restrained depth & crisp readability',
     description:
       'Pairing calm Three.js sculptures with pinned horizontal scroll chapters and clean editorial typography so visuals always support content.',
-    image: '/src/assets/images/cyber_core_gallery_1797934447652.jpg',
+    image: cyberCoreImg,
     highlights: ['Three.js PBR Lighting', 'Pinned Scroll Chapters', 'Readable Contrast'],
   },
 ];

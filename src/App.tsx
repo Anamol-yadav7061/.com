@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   Copy,
@@ -35,27 +35,59 @@ import {
 } from './data/anamolData';
 import { WorldCanvas } from './components/WorldCanvas';
 import { OrbitShowcaseBand } from './components/OrbitShowcaseBand';
-import { AspireGallery } from './components/AspireGallery';
-import { LinksPromptsVault } from './components/LinksPromptsVault';
 import { ScrollReveal } from './components/ScrollReveal';
-import { ScrollProjectsShowcase } from './components/ScrollProjectsShowcase';
+import { LazySection } from './components/LazySection';
 import { ProfilePhotoSlot } from './components/ProfilePhotoSlot';
 import { useOwnerMedia } from './hooks/useOwnerMedia';
 import { DecryptedText } from './components/reactbits/DecryptedText';
 import { SplitText } from './components/reactbits/SplitText';
 import { SpotlightCard } from './components/reactbits/SpotlightCard';
-import { DeveloperTerminal } from './components/reactbits/DeveloperTerminal';
 import { FoldSend } from './components/reactbits/FoldSend';
 import { FlipCard } from './components/reactbits/FlipCard';
-import { DitherVeil } from './components/reactbits/DitherVeil';
-import { PaperCrumple } from './components/reactbits/PaperCrumple';
-import { BranchedMenu, type BranchedMenuItem } from './components/reactbits/BranchedMenu';
-import { FolderFloat } from './components/reactbits/FolderFloat';
+import type { BranchedMenuItem } from './components/reactbits/BranchedMenu';
 import { BellToggle } from './components/reactbits/BellToggle';
 import { HoldButton } from './components/reactbits/HoldButton';
 import { SlideCommit } from './components/reactbits/SlideCommit';
 import { SlingButton } from './components/reactbits/SlingButton';
-import { InfiniteSpiral } from './components/reactbits/InfiniteSpiral';
+
+// Below-the-fold heavy modules: downloaded & mounted ONLY when user scrolls/swipes near them
+const ScrollProjectsShowcase = React.lazy(() =>
+  import('./components/ScrollProjectsShowcase').then((m) => ({ default: m.ScrollProjectsShowcase }))
+);
+const DeveloperTerminal = React.lazy(() =>
+  import('./components/reactbits/DeveloperTerminal').then((m) => ({ default: m.DeveloperTerminal }))
+);
+const BranchedMenu = React.lazy(() =>
+  import('./components/reactbits/BranchedMenu').then((m) => ({ default: m.BranchedMenu }))
+);
+const FolderFloat = React.lazy(() =>
+  import('./components/reactbits/FolderFloat').then((m) => ({ default: m.FolderFloat }))
+);
+const LinksPromptsVault = React.lazy(() =>
+  import('./components/LinksPromptsVault').then((m) => ({ default: m.LinksPromptsVault }))
+);
+const DitherVeil = React.lazy(() =>
+  import('./components/reactbits/DitherVeil').then((m) => ({ default: m.DitherVeil }))
+);
+const PaperCrumple = React.lazy(() =>
+  import('./components/reactbits/PaperCrumple').then((m) => ({ default: m.PaperCrumple }))
+);
+const InfiniteSpiral = React.lazy(() =>
+  import('./components/reactbits/InfiniteSpiral').then((m) => ({ default: m.InfiniteSpiral }))
+);
+const AspireGallery = React.lazy(() =>
+  import('./components/AspireGallery').then((m) => ({ default: m.AspireGallery }))
+);
+
+const SectionPlaceholder = ({ height }: { height: string | number }) => (
+  <div
+    className="flex w-full items-center justify-center rounded-2xl border border-white/8 bg-[#0A0B0E]/60"
+    style={{ minHeight: height }}
+    aria-hidden="true"
+  >
+    <span className="h-5 w-5 animate-pulse rounded-full bg-white/12" />
+  </div>
+);
 
 const NAV_ITEMS = [
   { id: 'orbit', label: '360°' },
@@ -80,19 +112,29 @@ export default function App() {
     return () => mq.removeEventListener('change', listener);
   }, []);
 
-  // Scroll progress tracking for full 360° 3D camera + top hairline bar
+  // Scroll progress tracking via refs (zero React re-renders during scroll)
   const scrollProgressRef = useRef(0);
-  const [scrollPct, setScrollPct] = useState(0);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    const onScroll = () => {
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const p = Math.max(0, Math.min(1, window.scrollY / maxScroll));
       scrollProgressRef.current = p;
-      setScrollPct(Math.round(p * 100));
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${p})`;
+      }
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+    update();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Public GitHub profile fetch (graceful fallback, zero invented numbers)
@@ -212,6 +254,25 @@ export default function App() {
     [jumpTo]
   );
 
+  const spiralItems = useMemo(() => {
+    const base = [
+      ...ownerPhotos.map((p, i) => ({
+        id: `owner-${p.filename}-${i}`,
+        src: p.src,
+        alt: p.title,
+      })),
+      ...GALLERY_ITEMS.map((item) => ({
+        id: item.id,
+        src: item.image,
+        alt: item.title,
+      })),
+    ];
+    while (base.length < 9) {
+      base.push(...base.map((x, idx) => ({ ...x, id: `${x.id}-dup-${base.length + idx}` })));
+    }
+    return base.slice(0, 12);
+  }, [ownerPhotos]);
+
   return (
     <div className="relative min-h-screen bg-[#060607] text-[#F5F7FA]">
       {/* Accessible Skip Link */}
@@ -232,11 +293,12 @@ export default function App() {
         reducedMotion={reducedMotionOS}
       />
 
-      {/* Top Scroll Progress Hairline */}
+      {/* Top Scroll Progress Hairline (GPU transform, zero React re-renders) */}
       <div className="fixed left-0 right-0 top-0 z-50 h-[2px] bg-transparent" aria-hidden="true">
         <div
-          className="h-full bg-[#F5F7FA]/90 transition-[width] duration-75"
-          style={{ width: `${scrollPct}%` }}
+          ref={progressBarRef}
+          className="h-full w-full origin-left bg-[#F5F7FA]/90 will-change-transform"
+          style={{ transform: 'scaleX(0)' }}
         />
       </div>
 
@@ -545,12 +607,16 @@ export default function App() {
           </div>
         </section>
 
-        {/* CHAPTER 03: PROJECTS — Video-Inspired Pinned Horizontal Scroll Track */}
+        {/* CHAPTER 03: PROJECTS — Lazy-loaded pinned horizontal scroll track */}
         <div className="border-t border-white/12">
-          <ScrollProjectsShowcase projects={PROJECTS} onInspect={setSelectedProject} />
+          <LazySection minHeight="85vh" rootMargin="220px 0px" fallback={<SectionPlaceholder height="85vh" />}>
+            <Suspense fallback={<SectionPlaceholder height="85vh" />}>
+              <ScrollProjectsShowcase projects={PROJECTS} onInspect={setSelectedProject} />
+            </Suspense>
+          </LazySection>
         </div>
 
-        {/* CHAPTER 04: DEVELOPER TERMINAL */}
+        {/* CHAPTER 04: DEVELOPER TERMINAL — Lazy-loaded on scroll */}
         <section id="terminal" className="relative border-t border-white/12 bg-[#060607]/58">
           <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
             <ScrollReveal>
@@ -565,7 +631,11 @@ export default function App() {
                   Explore verified profile data, honest project statuses, focus areas, and links via quick commands.
                 </p>
               </div>
-              <DeveloperTerminal />
+              <LazySection minHeight={360} rootMargin="180px 0px" fallback={<SectionPlaceholder height={360} />}>
+                <Suspense fallback={<SectionPlaceholder height={360} />}>
+                  <DeveloperTerminal />
+                </Suspense>
+              </LazySection>
             </ScrollReveal>
           </div>
         </section>
@@ -674,50 +744,64 @@ export default function App() {
                       Site &amp; Channel Tree
                     </h3>
                     <div className="mt-5">
-                      <BranchedMenu
-                        items={directoryItems}
-                        defaultOpen={[0]}
-                        defaultActive="sec:orbit"
-                        onSelect={handleDirectorySelect}
-                        color="#F5F7FA"
-                        accentColor="#F5F7FA"
-                        lineColor="#3a3d45"
-                        width={290}
-                      />
+                      <LazySection minHeight={220} rootMargin="160px 0px" fallback={<SectionPlaceholder height={220} />}>
+                        <Suspense fallback={<SectionPlaceholder height={220} />}>
+                          <BranchedMenu
+                            items={directoryItems}
+                            defaultOpen={[0]}
+                            defaultActive="sec:orbit"
+                            onSelect={handleDirectorySelect}
+                            color="#F5F7FA"
+                            accentColor="#F5F7FA"
+                            lineColor="#3a3d45"
+                            width={290}
+                          />
+                        </Suspense>
+                      </LazySection>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-white/14 bg-[#0B0C0F]/84 px-6 pb-10 pt-28 sm:pt-36 lg:col-span-7">
-                  <FolderFloat
-                    items={[
-                      'React',
-                      'TypeScript',
-                      'Three.js',
-                      'Python',
-                      'Kali Linux',
-                      'API Security',
-                      'FastAPI',
-                      'Docker',
-                    ]}
-                    label="ANAMOL Core Stack"
-                    sublabel="Hover or click — drag pills"
-                    trigger="hover"
-                    closeOnSelect={false}
-                    physics={true}
-                    drift={0.55}
-                    folderColor="#23252C"
-                    frontColor="#32353E"
-                    paperColor="#E8ECF2"
-                    itemColor="#F5F7FA"
-                    itemTextColor="#060607"
-                    labelColor="#F5F7FA"
-                    width={220}
-                    height={156}
-                    spread={195}
-                    lift={30}
-                    onSelect={(val) => showToast(`Core focus: ${val}`)}
-                  />
+                  <LazySection
+                    minHeight={190}
+                    rootMargin="180px 0px"
+                    unmountOnExit={true}
+                    className="flex flex-col items-center"
+                    fallback={<SectionPlaceholder height={190} />}
+                  >
+                    <Suspense fallback={<SectionPlaceholder height={190} />}>
+                      <FolderFloat
+                        items={[
+                          'React',
+                          'TypeScript',
+                          'Three.js',
+                          'Python',
+                          'Kali Linux',
+                          'API Security',
+                          'FastAPI',
+                          'Docker',
+                        ]}
+                        label="ANAMOL Core Stack"
+                        sublabel="Hover or click — drag pills"
+                        trigger="hover"
+                        closeOnSelect={false}
+                        physics={true}
+                        drift={0.55}
+                        folderColor="#23252C"
+                        frontColor="#32353E"
+                        paperColor="#E8ECF2"
+                        itemColor="#F5F7FA"
+                        itemTextColor="#060607"
+                        labelColor="#F5F7FA"
+                        width={220}
+                        height={156}
+                        spread={195}
+                        lift={30}
+                        onSelect={(val) => showToast(`Core focus: ${val}`)}
+                      />
+                    </Suspense>
+                  </LazySection>
                   <p className="mt-6 text-center text-xs text-[#9EA7B3]">
                     Hover or click the folder to launch zero-gravity stack pills — drag and toss freely.
                   </p>
@@ -742,11 +826,15 @@ export default function App() {
                   Verified GitHub, social, and community links curated directly by Anmol.
                 </p>
               </div>
-              <LinksPromptsVault
-                vaultLinks={DEFAULT_VAULT_LINKS}
-                prompts={DEFAULT_PROMPTS}
-                onNotify={showToast}
-              />
+              <LazySection minHeight={340} rootMargin="180px 0px" fallback={<SectionPlaceholder height={340} />}>
+                <Suspense fallback={<SectionPlaceholder height={340} />}>
+                  <LinksPromptsVault
+                    vaultLinks={DEFAULT_VAULT_LINKS}
+                    prompts={DEFAULT_PROMPTS}
+                    onNotify={showToast}
+                  />
+                </Suspense>
+              </LazySection>
             </ScrollReveal>
           </div>
         </section>
@@ -769,23 +857,31 @@ export default function App() {
 
               <div className="mb-8 grid gap-6 lg:grid-cols-12">
                 <div className="overflow-hidden rounded-2xl border border-white/14 bg-[#060607] lg:col-span-7">
-                  <div className="relative h-[380px] w-full sm:h-[440px]">
-                    <DitherVeil
-                      src={ownerPhotos[0]?.src || GALLERY_ITEMS[0].image}
-                      fit="cover"
-                      pattern="floyd"
-                      pixelSize={2}
-                      inkColor="#060607"
-                      paperColor="#E5E9F0"
-                      revealRadius={190}
-                      softness={0.62}
-                      linger={1.0}
-                      rimColor="#D4DAE3"
-                      rim={0.04}
-                      wander={true}
-                      clickBurst={true}
-                    />
-                  </div>
+                  <LazySection
+                    minHeight={380}
+                    rootMargin="160px 0px"
+                    unmountOnExit={true}
+                    className="relative h-[380px] w-full sm:h-[440px]"
+                    fallback={<SectionPlaceholder height={380} />}
+                  >
+                    <Suspense fallback={<SectionPlaceholder height={380} />}>
+                      <DitherVeil
+                        src={ownerPhotos[0]?.src || GALLERY_ITEMS[0].image}
+                        fit="cover"
+                        pattern="floyd"
+                        pixelSize={2}
+                        inkColor="#060607"
+                        paperColor="#E5E9F0"
+                        revealRadius={190}
+                        softness={0.62}
+                        linger={1.0}
+                        rimColor="#D4DAE3"
+                        rim={0.04}
+                        wander={true}
+                        clickBurst={true}
+                      />
+                    </Suspense>
+                  </LazySection>
                   <div className="flex items-center justify-between border-t border-white/10 bg-[#0B0C0F]/92 px-5 py-3 text-xs">
                     <span className="font-medium text-[#F5F7FA]">
                       {ownerPhotos[0]?.title || 'Orbital Core'} · Dither Veil
@@ -795,30 +891,39 @@ export default function App() {
                 </div>
 
                 <div className="overflow-hidden rounded-2xl border border-white/14 bg-[#0A0B0E]/90 lg:col-span-5">
-                  <PaperCrumple
-                    src={logoSrc || ownerPhotos[1]?.src || ownerPhotos[0]?.src || GALLERY_ITEMS[1].image}
-                    alt={ANAMOL_PROFILE.fullName}
-                    width={280}
-                    height={340}
-                    sceneHeight={440}
-                    imageFit="cover"
-                    releaseBehavior="creased"
-                    crumpleAmount={0.85}
-                    crumpleDuration={0.55}
-                    releaseDuration={0.45}
-                    foldCount={6}
-                    foldSharpness={0.6}
-                    wrinkleDepth={0.7}
-                    creaseStrength={0.18}
-                    paperColor="#1F2229"
-                    roughness={0.9}
-                    paperTexture={0.08}
-                    lightIntensity={2.0}
-                    shadow={true}
-                    shadowOpacity={0.22}
-                    draggable={true}
-                    returnToOrigin={true}
-                  />
+                  <LazySection
+                    minHeight={440}
+                    rootMargin="160px 0px"
+                    unmountOnExit={true}
+                    fallback={<SectionPlaceholder height={440} />}
+                  >
+                    <Suspense fallback={<SectionPlaceholder height={440} />}>
+                      <PaperCrumple
+                        src={logoSrc || ownerPhotos[1]?.src || ownerPhotos[0]?.src || GALLERY_ITEMS[1].image}
+                        alt={ANAMOL_PROFILE.fullName}
+                        width={280}
+                        height={340}
+                        sceneHeight={440}
+                        imageFit="cover"
+                        releaseBehavior="creased"
+                        crumpleAmount={0.85}
+                        crumpleDuration={0.55}
+                        releaseDuration={0.45}
+                        foldCount={6}
+                        foldSharpness={0.6}
+                        wrinkleDepth={0.7}
+                        creaseStrength={0.18}
+                        paperColor="#1F2229"
+                        roughness={0.9}
+                        paperTexture={0.08}
+                        lightIntensity={2.0}
+                        shadow={true}
+                        shadowOpacity={0.22}
+                        draggable={true}
+                        returnToOrigin={true}
+                      />
+                    </Suspense>
+                  </LazySection>
                   <div className="flex items-center justify-between border-t border-white/10 bg-[#0B0C0F]/92 px-5 py-3 text-xs">
                     <span className="font-medium text-[#F5F7FA]">Archival Print · Paper Crumple</span>
                     <span className="font-mono-tech text-[#9EA7B3]">Hold &amp; drag to fold</span>
@@ -831,58 +936,51 @@ export default function App() {
                   <span className="font-medium text-[#F5F7FA]">360° Helix · Infinite Spiral</span>
                   <span className="font-mono-tech text-[#9EA7B3]">Auto · Scroll · Drag vertically</span>
                 </div>
-                <div className="relative h-[440px] w-full sm:h-[500px]">
-                  <InfiniteSpiral
-                    items={(() => {
-                      const base = [
-                        ...ownerPhotos.map((p, i) => ({
-                          id: `owner-${p.filename}-${i}`,
-                          src: p.src,
-                          alt: p.title,
-                        })),
-                        ...GALLERY_ITEMS.map((item) => ({
-                          id: item.id,
-                          src: item.image,
-                          alt: item.title,
-                        })),
-                      ];
-                      while (base.length < 9) {
-                        base.push(
-                          ...base.map((x, idx) => ({ ...x, id: `${x.id}-dup-${base.length + idx}` }))
-                        );
-                      }
-                      return base.slice(0, 12);
-                    })()}
-                    animationMode="all"
-                    speed={0.5}
-                    radius={185}
-                    cardWidth={128}
-                    cardHeight={128}
-                    verticalSpacing={64}
-                    perspective={1000}
-                    cardRadius={14}
-                    centerScale={1.22}
-                    edgeBlur={5}
-                    cardsPerTurn={7}
-                    grayscale={0.55}
-                    pauseOnHover={true}
-                  />
-                </div>
+                <LazySection
+                  minHeight={440}
+                  rootMargin="160px 0px"
+                  unmountOnExit={true}
+                  className="relative h-[440px] w-full sm:h-[500px]"
+                  fallback={<SectionPlaceholder height={440} />}
+                >
+                  <Suspense fallback={<SectionPlaceholder height={440} />}>
+                    <InfiniteSpiral
+                      items={spiralItems}
+                      animationMode="all"
+                      speed={0.5}
+                      radius={185}
+                      cardWidth={128}
+                      cardHeight={128}
+                      verticalSpacing={64}
+                      perspective={1000}
+                      cardRadius={14}
+                      centerScale={1.22}
+                      edgeBlur={5}
+                      cardsPerTurn={7}
+                      grayscale={0.55}
+                      pauseOnHover={true}
+                    />
+                  </Suspense>
+                </LazySection>
               </div>
 
-              <AspireGallery
-                enabled={true}
-                tiltEnabled={false}
-                liquidDistort={false}
-                intensity={0.4}
-                extraItems={ownerPhotos.map((p) => ({
-                  id: `owner-photo-${p.filename}`,
-                  title: p.title,
-                  caption: p.filename,
-                  category: 'Personal Photo',
-                  image: p.src,
-                }))}
-              />
+              <LazySection minHeight={360} rootMargin="160px 0px" fallback={<SectionPlaceholder height={360} />}>
+                <Suspense fallback={<SectionPlaceholder height={360} />}>
+                  <AspireGallery
+                    enabled={true}
+                    tiltEnabled={false}
+                    liquidDistort={false}
+                    intensity={0.4}
+                    extraItems={ownerPhotos.map((p) => ({
+                      id: `owner-photo-${p.filename}`,
+                      title: p.title,
+                      caption: p.filename,
+                      category: 'Personal Photo',
+                      image: p.src,
+                    }))}
+                  />
+                </Suspense>
+              </LazySection>
             </ScrollReveal>
           </div>
         </section>
