@@ -120,21 +120,6 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    // Detect software WebGL strictly from renderer string
-    const isSoftwareGl = (() => {
-      try {
-        const probe = document.createElement('canvas').getContext('webgl2');
-        if (!probe) return true;
-        const ext = probe.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-        const gpu = String(probe.getParameter(param) || '');
-        probe.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return true;
-      }
-    })();
-
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
     const isMobile =
@@ -142,12 +127,11 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       (typeof navigator !== 'undefined' &&
         typeof navigator.hardwareConcurrency === 'number' &&
         navigator.hardwareConcurrency <= 4);
-    const enableHeavyFx = !isSoftwareGl && !isMobile;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: enableHeavyFx,
+        antialias: !isMobile,
         powerPreference: isMobile ? 'low-power' : 'high-performance',
         alpha: false,
       });
@@ -156,9 +140,25 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       return;
     }
 
+    // Detect software WebGL directly from the single active context (no extra probe context)
+    const isSoftwareGl = (() => {
+      try {
+        const gl = renderer.getContext();
+        if (!gl) return true;
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param) || '');
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return true;
+      }
+    })();
+
+    const enableHeavyFx = !isSoftwareGl && !isMobile;
+
     renderer.setSize(width, height);
     renderer.setPixelRatio(
-      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5)
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5)
     );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -186,11 +186,18 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     scene.background = new THREE.Color(initialBg);
     scene.fog = new THREE.FogExp2(initialBg, 0.048);
 
-    // Studio environment reflections (PMREM + RoomEnvironment) on every device
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmremGenerator.dispose();
+    // Studio environment reflections on desktop GPU only (saves heavy mobile startup & RAM)
+    let envTex: THREE.Texture | null = null;
+    if (enableHeavyFx) {
+      try {
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        pmremGenerator.dispose();
+      } catch {
+        envTex = null;
+      }
+    }
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80);
     camera.position.set(0, 1.35, 7.6);
@@ -544,8 +551,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       nodeGeo
     );
 
-    // Pre-warm shaders on GPU devices
-    if (!isSoftwareGl) {
+    // Pre-warm shaders on desktop GPU only (avoids blocking mobile initial paint)
+    if (enableHeavyFx) {
       renderer.compile(scene, camera);
     }
 
@@ -729,7 +736,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
-      envTex.dispose();
+      envTex?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

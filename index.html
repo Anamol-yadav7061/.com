@@ -65,7 +65,20 @@
         <p>Please enable JavaScript to view ANAMOL — Anmol Kumar Yadav's portfolio.</p>
       </div>
     </noscript>
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#060607;color:#f5f7fa;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px;">
+        <div style="font-size:28px;font-weight:800;letter-spacing:0.18em;">ANAMOL</div>
+        <div style="font-size:12px;letter-spacing:0.12em;color:#9ea7b3;text-transform:uppercase;">Loading portfolio...</div>
+      </div>
+    </div>
+    <script>
+      window.addEventListener('error', function (ev) {
+        var root = document.getElementById('root');
+        if (root && root.innerText && root.innerText.indexOf('Loading portfolio') !== -1) {
+          root.innerHTML = '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#060607;color:#f5f7fa;font-family:system-ui,sans-serif;padding:24px;text-align:center;"><div style="font-size:20px;font-weight:700;letter-spacing:0.12em;">ANAMOL</div><p style="font-size:13px;color:#a6aeba;max-width:340px;">Could not load the page script. Please check your connection and refresh.</p><button onclick="location.reload()" style="padding:10px 18px;border-radius:10px;border:none;background:#f5f7fa;color:#060607;font-size:13px;font-weight:600;">Reload</button></div>';
+        }
+      });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

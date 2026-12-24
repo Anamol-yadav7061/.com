@@ -1,25 +1,13 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
-  Copy,
-  Check,
   ExternalLink,
   X,
   Coffee,
   Menu,
   Github,
+  Globe,
 } from 'lucide-react';
-import {
-  CommandLineIcon,
-  Folder01Icon,
-  Github01Icon,
-  Globe02Icon,
-  Layers01Icon,
-  Link01Icon,
-  Shield01Icon,
-  SparklesIcon,
-  UserCircleIcon,
-} from '@hugeicons/core-free-icons';
 import {
   ACCORDION_ITEMS,
   ANAMOL_PROFILE,
@@ -30,11 +18,9 @@ import {
   PROJECTS,
   ProjectItem,
   SKILL_GROUPS,
-  SOCIAL_LINKS,
   WORKFLOW_STEPS,
 } from './data/anamolData';
-import { WorldCanvas } from './components/WorldCanvas';
-import { OrbitShowcaseBand } from './components/OrbitShowcaseBand';
+import { OrbitShowcaseBand, type SiteLang } from './components/OrbitShowcaseBand';
 import { ScrollReveal } from './components/ScrollReveal';
 import { LazySection } from './components/LazySection';
 import { ProfilePhotoSlot } from './components/ProfilePhotoSlot';
@@ -42,13 +28,12 @@ import { useOwnerMedia } from './hooks/useOwnerMedia';
 import { DecryptedText } from './components/reactbits/DecryptedText';
 import { SplitText } from './components/reactbits/SplitText';
 import { SpotlightCard } from './components/reactbits/SpotlightCard';
-import { FoldSend } from './components/reactbits/FoldSend';
 import { FlipCard } from './components/reactbits/FlipCard';
-import type { BranchedMenuItem } from './components/reactbits/BranchedMenu';
-import { BellToggle } from './components/reactbits/BellToggle';
-import { HoldButton } from './components/reactbits/HoldButton';
-import { SlideCommit } from './components/reactbits/SlideCommit';
-import { SlingButton } from './components/reactbits/SlingButton';
+
+// Lazy-loaded 3D background so hero text renders instantly even on slow mobile networks
+const WorldCanvas = React.lazy(() =>
+  import('./components/WorldCanvas').then((m) => ({ default: m.WorldCanvas }))
+);
 
 // Below-the-fold heavy modules: downloaded & mounted ONLY when user scrolls/swipes near them
 const ScrollProjectsShowcase = React.lazy(() =>
@@ -57,8 +42,8 @@ const ScrollProjectsShowcase = React.lazy(() =>
 const DeveloperTerminal = React.lazy(() =>
   import('./components/reactbits/DeveloperTerminal').then((m) => ({ default: m.DeveloperTerminal }))
 );
-const BranchedMenu = React.lazy(() =>
-  import('./components/reactbits/BranchedMenu').then((m) => ({ default: m.BranchedMenu }))
+const DirectorySection = React.lazy(() =>
+  import('./components/DirectorySection').then((m) => ({ default: m.DirectorySection }))
 );
 const FolderFloat = React.lazy(() =>
   import('./components/reactbits/FolderFloat').then((m) => ({ default: m.FolderFloat }))
@@ -78,6 +63,26 @@ const InfiniteSpiral = React.lazy(() =>
 const AspireGallery = React.lazy(() =>
   import('./components/AspireGallery').then((m) => ({ default: m.AspireGallery }))
 );
+const ContactSection = React.lazy(() =>
+  import('./components/ContactSection').then((m) => ({ default: m.ContactSection }))
+);
+const FooterTopButton = React.lazy(() =>
+  import('./components/FooterTopButton').then((m) => ({ default: m.FooterTopButton }))
+);
+
+class WebGLErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) return null;
+    return this.props.children;
+  }
+}
 
 const SectionPlaceholder = ({ height }: { height: string | number }) => (
   <div
@@ -89,14 +94,42 @@ const SectionPlaceholder = ({ height }: { height: string | number }) => (
   </div>
 );
 
-const NAV_ITEMS = [
-  { id: 'orbit', label: '360°' },
-  { id: 'about', label: 'About' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'terminal', label: 'Terminal' },
-  { id: 'skills', label: 'Skills' },
-  { id: 'vault', label: 'Links' },
+const NAV_ITEMS: Array<{ id: string; en: string; hi: string }> = [
+  { id: 'orbit', en: '360°', hi: '360°' },
+  { id: 'about', en: 'About', hi: 'परिचय' },
+  { id: 'projects', en: 'Projects', hi: 'प्रोजेक्ट्स' },
+  { id: 'terminal', en: 'Terminal', hi: 'टर्मिनल' },
+  { id: 'skills', en: 'Skills', hi: 'स्किल्स' },
+  { id: 'vault', en: 'Links', hi: 'लिंक्स' },
 ];
+
+const WORKFLOW_HI: Record<string, { title: string; summary: string; detail: string }> = {
+  discover: {
+    title: 'खोज और समझ',
+    summary: 'कोड लिखने से पहले समस्या, उपयोगकर्ता की ज़रूरत और सुरक्षा सीमाओं को समझना।',
+    detail: 'लक्ष्य स्पष्ट रखें, तथ्यों को अनुमान से अलग रखें और शुरुआत से ही डिफेंसिव सोच अपनाएं।',
+  },
+  design: {
+    title: 'डिज़ाइन और संरचना',
+    summary: 'साफ़ विज़ुअल हायरार्की, पढ़ने योग्य टाइपोग्राफी और संतुलित लेआउट तैयार करना।',
+    detail: 'ऐसी रिस्पॉन्सिव ग्रिड जो हर मोबाइल और डेस्कटॉप स्क्रीन पर शांत और स्पष्ट दिखे।',
+  },
+  build: {
+    title: 'निर्माण और कोड',
+    summary: 'मॉड्यूलर कॉम्पोनेंट, हल्का 3D अनुभव, साफ़ API और सुरक्षित आर्किटेक्चर बनाना।',
+    detail: 'कॉन्फ़िगरेशन को व्यवस्थित रखें और संवेदनशील कुंजियों को हमेशा सर्वर साइड पर सुरक्षित रखें।',
+  },
+  test: {
+    title: 'जांच और सुरक्षा',
+    summary: 'मोबाइल स्क्रीन, कीबोर्ड नेविगेशन, परफॉर्मेंस और सुरक्षा बिंदुओं की जांच करना।',
+    detail: 'इनपुट वैलिडेट करें, एक्सटर्नल लिंक सुरक्षित रखें और कम क्षमता वाले फोन के लिए फॉलबैक दें।',
+  },
+  refine: {
+    title: 'निरंतर सुधार',
+    summary: 'अनावश्यक भार हटाना, स्पीड बढ़ाना और हर अपडेट को साफ़ तरीके से दस्तावेज़ करना।',
+    detail: 'रियल फीडबैक के आधार पर उपयोगिता और प्रदर्शन में लगातार सुधार करते रहना।',
+  },
+};
 
 export default function App() {
   // Pure read-only auto-discovery: logo.png is main logo/portrait; other .png/.jpg/.webp fill the archive
@@ -156,20 +189,27 @@ export default function App() {
     };
   }, []);
 
+  // Language defaults to pure English; visitors can switch to Hindi from the footer toggle
+  const [lang, setLang] = useState<SiteLang>('en');
+  const isHi = lang === 'hi';
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  // Defer 3D background mount until after first paint so Hero appears immediately
+  const [mount3D, setMount3D] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMount3D(true), 120);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // UI state (zero customization controls exposed to visitors)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeAccordion, setActiveAccordion] = useState(ACCORDION_ITEMS[0].id);
   const [activeWorkflow, setActiveWorkflow] = useState(WORKFLOW_STEPS[0].id);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
-  const [copiedEmail, setCopiedEmail] = useState(false);
-  const [followSaved, setFollowSaved] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  // Contact form state
-  const [contactName, setContactName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactMsg, setContactMsg] = useState('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -177,13 +217,6 @@ export default function App() {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3200);
   }, []);
-
-  const handleCopyEmail = useCallback(() => {
-    void navigator.clipboard.writeText(ANAMOL_PROFILE.email);
-    setCopiedEmail(true);
-    showToast('Email copied to clipboard');
-    window.setTimeout(() => setCopiedEmail(false), 2000);
-  }, [showToast]);
 
   const jumpTo = useCallback(
     (id: string) => {
@@ -207,40 +240,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const handleFoldSend = useCallback(async () => {
-    if (!contactName.trim() || !contactMsg.trim()) {
-      throw new Error('Please fill in both your name and message.');
-    }
-    const subject = encodeURIComponent(`Portfolio inquiry from ${contactName.trim()}`);
-    const body = encodeURIComponent(
-      `${contactMsg.trim()}\n\nFrom: ${contactName.trim()}${contactEmail.trim() ? ` (${contactEmail.trim()})` : ''}`
-    );
-    window.location.href = `mailto:${ANAMOL_PROFILE.email}?subject=${subject}&body=${body}`;
-  }, [contactName, contactEmail, contactMsg]);
-
   const activeWorkflowObj = WORKFLOW_STEPS.find((w) => w.id === activeWorkflow) || WORKFLOW_STEPS[0];
-
-  const directoryItems: BranchedMenuItem[] = [
-    {
-      label: 'Explore ANAMOL',
-      children: [
-        { value: 'sec:orbit', label: '360° Orbit Stage', icon: Globe02Icon },
-        { value: 'sec:about', label: 'About & Mission', icon: UserCircleIcon },
-        { value: 'sec:projects', label: 'Selected Work', icon: Folder01Icon },
-        { value: 'sec:terminal', label: 'Developer Terminal', icon: CommandLineIcon },
-        { value: 'sec:gallery', label: 'Visual Archive', icon: Layers01Icon },
-      ],
-    },
-    {
-      label: 'Official Channels',
-      children: [
-        { value: 'ext:https://github.com/Anamol-yadav7061', label: 'GitHub Main', icon: Github01Icon },
-        { value: 'ext:https://github.com/anamolsir7061-lab', label: 'GitHub Lab', icon: Shield01Icon },
-        { value: 'ext:https://t.me/AnamolKumarsir', label: 'Telegram', icon: Link01Icon },
-        { value: 'ext:https://x.com/AnamolkumarXA', label: 'X (Twitter)', icon: SparklesIcon },
-      ],
-    },
-  ];
+  const activeWorkflowHi = WORKFLOW_HI[activeWorkflowObj.id];
 
   const handleDirectorySelect = useCallback(
     (value: string) => {
@@ -283,15 +284,25 @@ export default function App() {
         Skip to main content
       </a>
 
-      {/* Full-Viewport Living 360° Three.js Sculpture (scroll-choreographed, visible throughout) */}
-      <WorldCanvas
-        orbitMode="scroll"
-        scrollProgressRef={scrollProgressRef}
-        motionEnabled={true}
-        motionSpeed={1.0}
-        motionIntensity={0.85}
-        reducedMotion={reducedMotionOS}
+      {/* Full-Viewport 360° Three.js Sculpture — mounted after first paint with safe obsidian fallback */}
+      <div
+        className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_50%_42%,rgba(44,49,60,0.34)_0%,rgba(6,6,7,0.92)_64%,#060607_100%)]"
+        aria-hidden="true"
       />
+      {mount3D && (
+        <WebGLErrorBoundary>
+          <Suspense fallback={null}>
+            <WorldCanvas
+              orbitMode="scroll"
+              scrollProgressRef={scrollProgressRef}
+              motionEnabled={true}
+              motionSpeed={1.0}
+              motionIntensity={0.85}
+              reducedMotion={reducedMotionOS}
+            />
+          </Suspense>
+        </WebGLErrorBoundary>
+      )}
 
       {/* Top Scroll Progress Hairline (GPU transform, zero React re-renders) */}
       <div className="fixed left-0 right-0 top-0 z-50 h-[2px] bg-transparent" aria-hidden="true">
@@ -336,7 +347,7 @@ export default function App() {
                 onClick={() => jumpTo(item.id)}
                 className="transition-colors hover:text-[#F5F7FA] whitespace-nowrap shrink-0"
               >
-                {item.label}
+                {isHi ? item.hi : item.en}
               </button>
             ))}
           </nav>
@@ -347,7 +358,7 @@ export default function App() {
               onClick={() => jumpTo('contact')}
               className="hidden h-9 items-center rounded-lg bg-[#F5F7FA] px-4 text-xs font-semibold text-[#060607] transition-colors hover:bg-white sm:inline-flex whitespace-nowrap shrink-0"
             >
-              Contact
+              {isHi ? 'संपर्क' : 'Contact'}
             </button>
             <button
               type="button"
@@ -363,14 +374,23 @@ export default function App() {
         {mobileMenuOpen && (
           <div className="border-t border-white/10 bg-[#0E0F12] px-4 py-4 md:hidden">
             <div className="flex flex-col gap-1">
-              {['orbit', 'about', 'projects', 'terminal', 'skills', 'vault', 'gallery', 'contact'].map((id) => (
+              {[
+                { id: 'orbit', en: '360° View', hi: '360° व्यू' },
+                { id: 'about', en: 'About', hi: 'परिचय' },
+                { id: 'projects', en: 'Projects', hi: 'प्रोजेक्ट्स' },
+                { id: 'terminal', en: 'Terminal', hi: 'टर्मिनल' },
+                { id: 'skills', en: 'Skills', hi: 'स्किल्स' },
+                { id: 'vault', en: 'Links', hi: 'लिंक्स' },
+                { id: 'gallery', en: 'Gallery', hi: 'गैलरी' },
+                { id: 'contact', en: 'Contact', hi: 'संपर्क' },
+              ].map((item) => (
                 <button
-                  key={id}
+                  key={item.id}
                   type="button"
-                  onClick={() => jumpTo(id)}
-                  className="rounded-lg px-3 py-2 text-left text-sm font-medium capitalize text-[#E5E9F0] hover:bg-white/8"
+                  onClick={() => jumpTo(item.id)}
+                  className="rounded-lg px-3 py-2 text-left text-sm font-medium text-[#E5E9F0] hover:bg-white/8"
                 >
-                  {id === 'orbit' ? '360° View' : id}
+                  {isHi ? item.hi : item.en}
                 </button>
               ))}
             </div>
@@ -387,7 +407,14 @@ export default function App() {
           <div className="grid w-full items-center gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-7">
               <p className="font-mono-tech text-xs tracking-[0.16em] text-[#D4DAE3] uppercase">
-                <DecryptedText text={ANAMOL_PROFILE.role} speed={22} />
+                <DecryptedText
+                  text={
+                    isHi
+                      ? 'डेवलपर • एथिकल हैकर / साइबर सुरक्षा उत्साही'
+                      : ANAMOL_PROFILE.role
+                  }
+                  speed={22}
+                />
               </p>
 
               <h1 className="mt-5 font-display text-[clamp(3.2rem,8.4vw,6.8rem)] font-extrabold leading-[0.92] tracking-[-0.03em] text-[#F5F7FA]">
@@ -395,11 +422,13 @@ export default function App() {
               </h1>
 
               <p className="mt-4 font-display text-lg font-medium text-[#E5E9F0] sm:text-xl">
-                {ANAMOL_PROFILE.fullName} · {ANAMOL_PROFILE.hindiName}
+                {isHi ? ANAMOL_PROFILE.hindiName : ANAMOL_PROFILE.fullName}
               </p>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#C9D0DA] sm:text-lg">
-                {ANAMOL_PROFILE.tagline}
+                {isHi
+                  ? 'मैं वेबसाइट और ऐप्स बनाता हूँ, और उन्हें सुरक्षित बनाने के लिए वैध तरीके से बग खोजता हूँ।'
+                  : ANAMOL_PROFILE.tagline}
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3.5">
@@ -408,7 +437,7 @@ export default function App() {
                   onClick={() => jumpTo('orbit')}
                   className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#F5F7FA] px-6 py-3 text-sm font-semibold text-[#060607] transition-colors hover:bg-white"
                 >
-                  <span>Explore 360° Experience</span>
+                  <span>{isHi ? '360° अनुभव देखें' : 'Explore 360° Experience'}</span>
                   <ArrowDown className="h-4 w-4" />
                 </button>
 
@@ -417,7 +446,7 @@ export default function App() {
                   onClick={() => jumpTo('projects')}
                   className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-white/22 bg-[#0C0D11]/70 px-5 py-3 text-sm font-medium text-[#F5F7FA] transition-colors hover:border-white/50"
                 >
-                  <span>View Projects</span>
+                  <span>{isHi ? 'प्रोजेक्ट्स देखें' : 'View Projects'}</span>
                 </button>
               </div>
 
@@ -473,15 +502,23 @@ export default function App() {
                         Identity Dossier
                       </p>
                       <h2 className="mt-3 font-display text-2xl font-bold tracking-tight text-[#F5F7FA]">
-                        {ANAMOL_PROFILE.fullName}
+                        {isHi ? ANAMOL_PROFILE.hindiName : ANAMOL_PROFILE.fullName}
                       </h2>
-                      <p className="mt-1 text-sm text-[#C9D0DA]">{ANAMOL_PROFILE.hindiName}</p>
+                      <p className="mt-1 text-sm text-[#C9D0DA]">
+                        {isHi ? ANAMOL_PROFILE.fullName : ANAMOL_PROFILE.brand}
+                      </p>
                     </div>
 
                     <div className="space-y-4 border-y border-white/12 py-5 text-xs leading-relaxed text-[#B5BCC7]">
-                      <p>{ANAMOL_PROFILE.role}</p>
+                      <p>
+                        {isHi
+                          ? 'डेवलपर • एथिकल हैकर / साइबर सुरक्षा उत्साही'
+                          : ANAMOL_PROFILE.role}
+                      </p>
                       <p className="font-mono-tech text-[11px] text-[#E5E9F0]">
-                        Web &amp; Apps · Bug Bounty · Defensive Security
+                        {isHi
+                          ? 'वेब और ऐप्स · बग बाउंटी · डिफेंसिव सुरक्षा'
+                          : 'Web & Apps · Bug Bounty · Defensive Security'}
                       </p>
                     </div>
 
@@ -493,14 +530,14 @@ export default function App() {
                 }
               />
               <p className="mt-3 font-mono-tech text-[11px] tracking-[0.12em] text-[#8E97A4] uppercase">
-                Click or drag card to flip
+                {isHi ? 'पलटने के लिए क्लिक या ड्रैग करें' : 'Click or drag card to flip'}
               </p>
             </div>
           </div>
         </section>
 
         {/* PINNED FULL-VIEWPORT 360° SHOWCASE — Completely open center showing the rotating 3D sculpture */}
-        <OrbitShowcaseBand />
+        <OrbitShowcaseBand lang={lang} />
 
         {/* CHAPTER 01: ABOUT — Translucent obsidian backdrop so 360° sculpture stays alive behind */}
         <section id="about" className="relative border-t border-white/12 bg-[#060607]/58">
@@ -509,13 +546,21 @@ export default function App() {
               <div className="grid gap-12 lg:grid-cols-12">
                 <div className="lg:col-span-5">
                   <p className="font-mono-tech text-xs tracking-[0.16em] text-[#A6AEBA] uppercase">
-                    01. About
+                    {isHi ? '01. परिचय' : '01. About'}
                   </p>
                   <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F5F7FA] sm:text-4xl">
-                    Developer &amp; Ethical Security Researcher
+                    {isHi
+                      ? 'डेवलपर और एथिकल सिक्योरिटी रिसर्चर'
+                      : 'Developer & Ethical Security Researcher'}
                   </h2>
                   <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#C9D0DA] sm:text-base">
-                    {ANAMOL_PROFILE.aboutParagraphs.map((para, i) => (
+                    {(isHi
+                      ? [
+                          'मैं अनमोल कुमार यादव हूँ — एक डेवलपर और एथिकल हैकिंग उत्साही, जो साफ़ वेब व मोबाइल अनुभव बनाने और अधिकृत सुरक्षा शोध में रुचि रखता है।',
+                          'यहाँ हर प्रोजेक्ट एक ईमानदार निर्माण यात्रा को दर्शाता है: विचार, प्रोटोटाइप और सुरक्षा-केंद्रित इंजीनियरिंग प्रयोग।',
+                        ]
+                      : ANAMOL_PROFILE.aboutParagraphs
+                    ).map((para, i) => (
                       <p key={i}>{para}</p>
                     ))}
                   </div>
@@ -525,7 +570,7 @@ export default function App() {
                       onClick={() => jumpTo('contact')}
                       className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#F5F7FA] px-5 py-2 text-xs font-semibold text-[#060607] hover:bg-white"
                     >
-                      Contact Anmol
+                      {isHi ? 'अनमोल से संपर्क करें' : 'Contact Anmol'}
                     </button>
                     <a
                       href="https://buymeacoffee.com/anamolsir7061"
@@ -534,18 +579,38 @@ export default function App() {
                       className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-white/18 bg-[#0E0F12]/85 px-4 py-2 text-xs font-medium text-[#F5F7FA] hover:border-white/45"
                     >
                       <Coffee className="h-3.5 w-3.5 text-[#D4DAE3]" />
-                      Buy Me a Coffee
+                      {isHi ? 'सपोर्ट करें' : 'Buy Me a Coffee'}
                     </a>
                   </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-                  {[
-                    { label: 'Currently Working On', text: ANAMOL_PROFILE.workingOn },
-                    { label: 'Currently Learning', text: ANAMOL_PROFILE.learning },
-                    { label: 'Looking to Collaborate On', text: ANAMOL_PROFILE.collaborateOn },
-                    { label: 'Looking for Help With', text: ANAMOL_PROFILE.helpWith },
-                  ].map((card) => (
+                  {(isHi
+                    ? [
+                        {
+                          label: 'वर्तमान में कार्य',
+                          text: 'वेब और मोबाइल ऐप्स, जिम्मेदार बग बाउंटी और अधिकृत सुरक्षा शोध।',
+                        },
+                        {
+                          label: 'सीख रहा हूँ',
+                          text: 'एथिकल हैकिंग, वेब एप्लिकेशन सुरक्षा, पेनिट्रेशन टेस्टिंग और फुल-स्टैक डेवलपमेंट।',
+                        },
+                        {
+                          label: 'सहयोग के लिए खुला',
+                          text: 'वेब डेवलपमेंट, ऐप डेवलपमेंट, बग बाउंटी और एथिकल हैकिंग प्रोजेक्ट्स।',
+                        },
+                        {
+                          label: 'मदद की तलाश',
+                          text: 'एडवांस्ड वेब सिक्योरिटी कॉन्सेप्ट, API टेस्टिंग और ऐप्स को स्केल करना।',
+                        },
+                      ]
+                    : [
+                        { label: 'Currently Working On', text: ANAMOL_PROFILE.workingOn },
+                        { label: 'Currently Learning', text: ANAMOL_PROFILE.learning },
+                        { label: 'Looking to Collaborate On', text: ANAMOL_PROFILE.collaborateOn },
+                        { label: 'Looking for Help With', text: ANAMOL_PROFILE.helpWith },
+                      ]
+                  ).map((card) => (
                     <SpotlightCard key={card.label} className="p-6">
                       <h3 className="font-display text-sm font-semibold text-[#F5F7FA]">
                         {card.label}
@@ -691,18 +756,21 @@ export default function App() {
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
                     <p className="font-mono-tech text-xs tracking-[0.16em] text-[#A6AEBA] uppercase">
-                      How I Build
+                      {isHi ? 'मेरा तरीका' : 'How I Build'}
                     </p>
                     <h3 className="mt-1 font-display text-2xl font-bold text-[#F5F7FA]">
-                      5-Stage Engineering Workflow
+                      {isHi ? '5-चरणीय इंजीनियरिंग वर्कफ़्लो' : '5-Stage Engineering Workflow'}
                     </h3>
                   </div>
-                  <p className="text-xs text-[#9EA7B3]">Select a stage to inspect approach</p>
+                  <p className="text-xs text-[#9EA7B3]">
+                    {isHi ? 'विवरण देखने के लिए चरण चुनें' : 'Select a stage to inspect approach'}
+                  </p>
                 </div>
 
                 <div className="mt-6 grid gap-3 sm:grid-cols-5">
                   {WORKFLOW_STEPS.map((step) => {
                     const selected = step.id === activeWorkflow;
+                    const hiStep = WORKFLOW_HI[step.id];
                     return (
                       <button
                         key={step.id}
@@ -717,9 +785,8 @@ export default function App() {
                       >
                         <p className="font-mono-tech text-xs text-[#D4DAE3]">{step.index}</p>
                         <p className="mt-1 font-display text-base font-semibold text-[#F5F7FA]">
-                          {step.title}
+                          {isHi && hiStep ? hiStep.title : step.title}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#A6AEBA]">{step.hindi}</p>
                       </button>
                     );
                   })}
@@ -727,10 +794,12 @@ export default function App() {
 
                 <div className="mt-5 rounded-xl border border-white/10 bg-[#060607]/85 p-5">
                   <p className="text-sm font-medium text-[#F5F7FA]">
-                    {activeWorkflowObj.index}. {activeWorkflowObj.title} — {activeWorkflowObj.summary}
+                    {activeWorkflowObj.index}.{' '}
+                    {isHi && activeWorkflowHi ? activeWorkflowHi.title : activeWorkflowObj.title} —{' '}
+                    {isHi && activeWorkflowHi ? activeWorkflowHi.summary : activeWorkflowObj.summary}
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#B5BCC7]">
-                    {activeWorkflowObj.detail}
+                    {isHi && activeWorkflowHi ? activeWorkflowHi.detail : activeWorkflowObj.detail}
                   </p>
                 </div>
               </div>
@@ -738,24 +807,15 @@ export default function App() {
                 <div className="flex flex-col justify-between rounded-2xl border border-white/14 bg-[#0B0C0F]/84 p-6 sm:p-8 lg:col-span-5">
                   <div>
                     <p className="font-mono-tech text-xs tracking-[0.16em] text-[#A6AEBA] uppercase">
-                      Directory
+                      {isHi ? 'डायरेक्टरी' : 'Directory'}
                     </p>
                     <h3 className="mt-1 font-display text-xl font-bold text-[#F5F7FA]">
-                      Site &amp; Channel Tree
+                      {isHi ? 'साइट और चैनल ट्री' : 'Site & Channel Tree'}
                     </h3>
                     <div className="mt-5">
                       <LazySection minHeight={220} rootMargin="160px 0px" fallback={<SectionPlaceholder height={220} />}>
                         <Suspense fallback={<SectionPlaceholder height={220} />}>
-                          <BranchedMenu
-                            items={directoryItems}
-                            defaultOpen={[0]}
-                            defaultActive="sec:orbit"
-                            onSelect={handleDirectorySelect}
-                            color="#F5F7FA"
-                            accentColor="#F5F7FA"
-                            lineColor="#3a3d45"
-                            width={290}
-                          />
+                          <DirectorySection onSelect={handleDirectorySelect} />
                         </Suspense>
                       </LazySection>
                     </div>
@@ -985,209 +1045,54 @@ export default function App() {
           </div>
         </section>
 
-        {/* CHAPTER 08: CONTACT WITH REACT BITS FoldSend */}
+        {/* CHAPTER 08: CONTACT — Lazy-loaded on scroll */}
         <section id="contact" className="relative border-t border-white/12 bg-[#060607]/64">
           <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
             <ScrollReveal>
-              <div className="grid gap-12 lg:grid-cols-12">
-                <div className="lg:col-span-5">
-                  <p className="font-mono-tech text-xs tracking-[0.16em] text-[#A6AEBA] uppercase">
-                    08. Contact
-                  </p>
-                  <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#F5F7FA] sm:text-4xl">
-                    Let’s Build or Secure Something Useful
-                  </h2>
-                  <p className="mt-3 text-sm leading-relaxed text-[#C4CBD6]">
-                    Ask me about: {ANAMOL_PROFILE.askAbout}
-                  </p>
-
-                  <div className="mt-6 flex flex-wrap items-center gap-3">
-                    <HoldButton
-                      doneLabel={copiedEmail ? 'Email copied' : 'Copied'}
-                      icon={<Copy className="h-3.5 w-3.5" />}
-                      doneIcon={<Check className="h-3.5 w-3.5" />}
-                      backgroundColor="#181A1F"
-                      fillColor="#F5F7FA"
-                      textColor="#F5F7FA"
-                      fillTextColor="#060607"
-                      size="md"
-                      radius={14}
-                      holdTime={950}
-                      releaseTime={200}
-                      wave={true}
-                      glow={true}
-                      resetAfter={1400}
-                      onHold={handleCopyEmail}
-                      onTap={() => showToast('Hold to copy email')}
-                    >
-                      Hold to copy email
-                    </HoldButton>
-
-                    <BellToggle
-                      offLabel="Follow updates"
-                      onLabel="Alerts saved"
-                      color="#F5F7FA"
-                      background="#181A1F"
-                      onColor="#060607"
-                      onBackground="#F5F7FA"
-                      size="md"
-                      radius={14}
-                      clapper={true}
-                      waves={true}
-                      badge={false}
-                      pressed={followSaved}
-                      onChange={(next) => {
-                        setFollowSaved(next);
-                        showToast(
-                          next
-                            ? 'Marked locally — follow GitHub or Telegram for live updates'
-                            : 'Update marker cleared'
-                        );
-                      }}
-                    />
-                  </div>
-                  <div className="mt-6">
-                    <SlideCommit
-                      label="Slide to open GitHub"
-                      doneLabel="Opened"
-                      errorLabel="Blocked"
-                      trackColor="#181A1F"
-                      handleColor="#F5F7FA"
-                      successColor="#D4DAE3"
-                      dangerColor="#f29b91"
-                      width={260}
-                      height={50}
-                      radius={25}
-                      holdMs={1300}
-                      onConfirm={() => {
-                        window.open(`https://github.com/${ANAMOL_PROFILE.githubUsername}`, '_blank', 'noopener,noreferrer');
-                      }}
-                    />
-                  </div>
-                  <p className="mt-3 font-mono-tech text-xs text-[#9EA7B3]">{ANAMOL_PROFILE.email}</p>
-
-                  <div className="mt-7 grid grid-cols-2 gap-2.5 text-sm">
-                    {SOCIAL_LINKS.filter((s) => s.id !== 'email').map((s) => (
-                      <a
-                        key={s.id}
-                        href={s.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-between rounded-xl border border-white/12 bg-[#0E0F12]/85 px-3.5 py-2.5 text-xs font-medium text-[#E5E9F0] transition-colors hover:border-white/40 hover:text-white"
-                      >
-                        <span className="truncate">{s.label}</span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#8E97A4]" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-4 rounded-2xl border border-white/14 bg-[#0B0C0F]/86 p-6 sm:p-8 lg:col-span-7">
-                  <div>
-                    <h3 className="font-display text-lg font-semibold text-[#F5F7FA]">
-                      Send a Direct Message
-                    </h3>
-                    <p className="mt-1 text-xs text-[#9EA7B3]">
-                      Prepares a direct email draft via your mail app (no backend email relay configured).
-                    </p>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-xs text-[#A6AEBA]">
-                      <span>Name</span>
-                      <input
-                        type="text"
-                        required
-                        value={contactName}
-                        onChange={(e) => setContactName(e.target.value)}
-                        placeholder="Your name"
-                        className="mt-1.5 h-11 w-full rounded-xl border border-white/14 bg-[#060607]/90 px-4 text-sm text-[#F5F7FA] placeholder:text-[#66707E]"
-                      />
-                    </label>
-                    <label className="block text-xs text-[#A6AEBA]">
-                      <span>Email (optional)</span>
-                      <input
-                        type="email"
-                        value={contactEmail}
-                        onChange={(e) => setContactEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        className="mt-1.5 h-11 w-full rounded-xl border border-white/14 bg-[#060607]/90 px-4 text-sm text-[#F5F7FA] placeholder:text-[#66707E]"
-                      />
-                    </label>
-                  </div>
-
-                  <label className="block text-xs text-[#A6AEBA]">
-                    <span>Message</span>
-                    <textarea
-                      required
-                      rows={4}
-                      value={contactMsg}
-                      onChange={(e) => setContactMsg(e.target.value)}
-                      placeholder="Collaboration, project idea, or security question..."
-                      className="mt-1.5 w-full rounded-xl border border-white/14 bg-[#060607]/90 p-4 text-sm text-[#F5F7FA] placeholder:text-[#66707E]"
-                    />
-                  </label>
-
-                  <div className="pt-1">
-                    <FoldSend
-                      onSend={handleFoldSend}
-                      onSuccess={() => showToast('Email draft ready in your mail app')}
-                      onError={(err) =>
-                        showToast(err instanceof Error ? err.message : 'Please complete your message')
-                      }
-                      label="Send message"
-                      pendingLabel="Sending"
-                      successLabel="Sent"
-                      retryLabel="Try again"
-                      background="#242426"
-                      color="#fafafa"
-                      successColor="#8cd8b6"
-                      errorColor="#f29b91"
-                      width={176}
-                      height={50}
-                      radius={14}
-                      foldDuration={480}
-                      flightDuration={570}
-                      resetDelay={1700}
-                    />
-                  </div>
-                </div>
-              </div>
+              <LazySection minHeight={420} rootMargin="200px 0px" fallback={<SectionPlaceholder height={420} />}>
+                <Suspense fallback={<SectionPlaceholder height={420} />}>
+                  <ContactSection lang={lang} showToast={showToast} />
+                </Suspense>
+              </LazySection>
             </ScrollReveal>
           </div>
         </section>
 
-        {/* Clean Minimal Footer */}
+        {/* Clean Minimal Footer with Language Toggle (English default -> Hindi option) */}
         <footer className="border-t border-white/12 bg-[#060607]/86 px-4 py-8 text-xs text-[#9EA7B3] sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
             <p>
-              © {new Date().getFullYear()} {ANAMOL_PROFILE.brand} ({ANAMOL_PROFILE.fullName})
+              © {new Date().getFullYear()} {ANAMOL_PROFILE.brand} (
+              {isHi ? ANAMOL_PROFILE.hindiName : ANAMOL_PROFILE.fullName})
             </p>
-            <div className="flex items-center gap-5">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+              <button
+                type="button"
+                onClick={() => setLang((prev) => (prev === 'en' ? 'hi' : 'en'))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/20 bg-[#0E0F12] px-3 text-xs font-medium text-[#F5F7FA] transition-colors hover:border-white/50 hover:bg-white/10"
+                aria-label={isHi ? 'Switch language to English' : 'भाषा हिन्दी में बदलें'}
+              >
+                <Globe className="h-3.5 w-3.5" />
+                <span>{isHi ? 'English' : 'हिन्दी'}</span>
+              </button>
               <button type="button" onClick={() => setLegalModal('privacy')} className="hover:text-[#F5F7FA]">
-                Privacy
+                {isHi ? 'गोपनीयता' : 'Privacy'}
               </button>
               <button type="button" onClick={() => setLegalModal('terms')} className="hover:text-[#F5F7FA]">
-                Terms
+                {isHi ? 'शर्तें' : 'Terms'}
               </button>
               <div className="flex items-center gap-2.5">
-                <span className="hidden font-mono-tech text-[11px] text-[#8E97A4] sm:inline">Top</span>
-                <SlingButton
-                  size={40}
-                  padColor="#F5F7FA"
-                  iconColor="#060607"
-                  accentColor="#F5F7FA"
-                  wellColor="#181A1F"
-                  bandColor="#5A606D"
-                  strokeWidth={2.5}
-                  armAt={38}
-                  maxPull={110}
-                  particles={12}
-                  ariaLabel="Sling back to top"
-                  onSend={() =>
-                    window.scrollTo({ top: 0, behavior: reducedMotionOS ? 'auto' : 'smooth' })
-                  }
-                />
+                <span className="hidden font-mono-tech text-[11px] text-[#8E97A4] sm:inline">
+                  {isHi ? 'ऊपर' : 'Top'}
+                </span>
+                <LazySection minHeight={40} rootMargin="220px 0px" className="h-10 w-10">
+                  <Suspense fallback={null}>
+                    <FooterTopButton
+                      reducedMotion={reducedMotionOS}
+                      ariaLabel={isHi ? 'ऊपर जाएं' : 'Sling back to top'}
+                    />
+                  </Suspense>
+                </LazySection>
               </div>
             </div>
           </div>
